@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Demon Hunter Chess School</title>
+<meta name="claude:search" content="A chess learning game for very young children with an original demon-hunter theme. A child taps glowing dots to move one chess piece at a time and catch silly demons, then solves checkmate puzzles and plays a full game against an easy computer opponent. Bright purple and pink night-sky look with big buttons, spoken instructions and stars for each lesson. Also called kids chess trainer or beginner chess for preschoolers.">
+<meta name="theme-color" content="#1a0b3b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Comic Sans MS","Chalkboard SE","Baloo 2",system-ui,sans-serif;color:#fff;
+  background:linear-gradient(180deg,#140730 0%,#3a1670 60%,#7a1f7a 100%) fixed;min-height:100vh;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:8px 8px 24px;position:relative;overflow:hidden}
+.stars-bg{position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(#fff 1px,transparent 1.5px),radial-gradient(#ffd6f5 1px,transparent 1.5px);
+  background-size:90px 90px,140px 140px;background-position:10px 20px,60px 90px}
+h1{font-size:clamp(24px,7vw,40px);margin:6px 0 0;text-align:center;color:#ffe46b;text-shadow:0 0 12px #ff4fa3,0 3px 0 #b0126b}
+.sub{margin:2px 0 8px;font-size:16px;color:#ffd6f5;text-align:center}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer}
+.bar{width:100%;max-width:560px;display:flex;align-items:center;gap:8px;z-index:2}
+.rnd{width:52px;height:52px;border-radius:50%;font-size:26px;background:#ff4fa3;box-shadow:0 4px 0 #a3125f;flex:none}
+.rnd:active,.tile:active,.big:active{transform:translateY(3px);box-shadow:none}
+.bubble{flex:1;background:#fff;color:#2a0a5e;border-radius:18px;padding:8px 12px;font-size:clamp(15px,4.2vw,19px);line-height:1.25;min-height:52px;display:flex;align-items:center;gap:8px}
+.bubble b{font-size:30px}
+#home,#play{width:100%;max-width:560px;z-index:1;display:flex;flex-direction:column;align-items:center}
+.total{font-size:22px;margin:4px 0 10px;background:#0006;border-radius:20px;padding:4px 16px}
+.path{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.tile{background:linear-gradient(180deg,#8e5bd6,#5a2bb0);border-radius:22px;padding:8px 6px 10px;box-shadow:0 6px 0 #2a0a5e;
+  display:flex;flex-direction:column;align-items:center;font-size:20px;position:relative;min-height:150px}
+.tile svg{width:84px;height:84px}
+.tile .num{position:absolute;left:8px;top:6px;background:#ffe46b;color:#2a0a5e;border-radius:50%;width:30px;height:30px;line-height:30px;font-size:18px;font-weight:bold}
+.tile .st{font-size:18px;letter-spacing:2px;height:22px}
+.tile.wide{grid-column:1/3;background:linear-gradient(180deg,#ff6fb5,#d6247f);box-shadow:0 6px 0 #7a0f47;min-height:110px;font-size:24px}
+.tile .emo{font-size:60px;line-height:84px}
+details{margin-top:18px;background:#0005;border-radius:14px;padding:10px 14px;font-size:15px;width:100%;line-height:1.4;user-select:text;-webkit-user-select:text}
+details summary{font-size:17px;cursor:pointer}
+#board{--bw:max(250px,min(96vw,560px,calc(100vh - 250px)));width:var(--bw);height:var(--bw);display:grid;
+  grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);
+  border:5px solid #ffe46b;border-radius:14px;overflow:hidden;margin:10px 0;box-shadow:0 0 24px #ff4fa3}
+.sq{position:relative;padding:0;margin:0;font-size:calc(var(--bw)/var(--n)*.58);line-height:1;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.lt{background:#f3dcff}.dk{background:#a77be6}
+.sq.sel{background:#ffe46b}.sq.last{background:#ffc2e2}.sq.chk{background:#ff5d5d}.sq.hint{background:#6bffcb}
+.sq svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
+.sq .dm{animation:bob 1.6s ease-in-out infinite;pointer-events:none}
+.dot{position:absolute;inset:33%;border-radius:50%;background:#16e29a;box-shadow:0 0 10px 3px #16e29a;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:2}
+.sq.no{animation:shake .3s}
+@keyframes pulse{50%{transform:scale(1.35)}}
+@keyframes bob{50%{transform:translateY(-8%) rotate(6deg)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.big{font-size:22px;padding:10px 18px;border-radius:18px;background:#ff4fa3;box-shadow:0 5px 0 #a3125f}
+.big.alt{background:#8e5bd6;box-shadow:0 5px 0 #2a0a5e}
+.big.on{outline:4px solid #ffe46b}
+.round{font-size:22px;letter-spacing:4px;margin-top:2px;height:28px}
+#over{position:fixed;inset:0;background:#140730e0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+#over.show{display:flex}
+#over .e{font-size:100px;animation:bob 1.2s infinite}
+#over h2{font-size:34px;margin:6px 0;color:#ffe46b}
+#over .s{font-size:44px;letter-spacing:6px}
+.conf{position:fixed;top:-40px;font-size:30px;z-index:30;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="stars-bg"></div>
+
+  <div id="home">
+    <h1>⚔️ Demon Hunter Chess ⚔️</h1>
+    <div class="sub">Learn chess and catch the silly demons!</div>
+    <div class="total" id="total">⭐ 0</div>
+    <div class="path" id="path"></div>
+    <details>
+      <summary>👨‍👩‍👧 For grown-ups</summary>
+      <p><b>How to use it.</b> Sit with your child for 5 to 10 minutes at a time. Do the steps in order, one piece a day is plenty. Each step has three short rounds. The glowing green dots show where the piece may go; in round 3 the dots hide until your child taps a wrong square.</p>
+      <p><b>Steps 1 to 6</b> teach how each piece moves by catching demons. <b>Step 7</b> teaches checkmate with one-move puzzles. <b>Step 8</b> is a whole game against a demon team: 😴 Sleepy moves at random, 😜 Sneaky grabs pieces, 👹 Boss thinks two moves ahead. 💡 shows a good move and ↩️ takes a move back.</p>
+      <p><b>Say it out loud.</b> Ask "where can the rook go?" before each tap. Naming the move is what builds the reasoning. Tap 🔊 to hear the instructions again, or 🔇 to turn the voice off.</p>
+      <p>Stars are saved on this phone only.</p>
+    </details>
+  </div>
+
+  <div id="play" class="hide">
+    <div class="bar">
+      <button class="rnd" id="bHome" aria-label="Home">🏠</button>
+      <div class="bubble"><b id="face">🥷</b><span id="msg"></span></div>
+      <button class="rnd" id="bSay" aria-label="Say again">🔊</button>
+    </div>
+    <div class="round" id="round"></div>
+    <div id="board"></div>
+    <div class="ctl" id="ctl"></div>
+  </div>
+</div>
+
+<div id="over"><div class="e" id="oE"></div><h2 id="oT"></h2><div class="s" id="oS"></div><div class="ctl" id="oB" style="margin-top:16px"></div></div>
+
+<script id="engine">
+// ---------- chess rules (8x8, index = row*8+col, row 0 is the demons' back row) ----------
+const ND=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const RD=[[-1,0],[1,0],[0,-1],[0,1]], BD=[[-1,-1],[-1,1],[1,-1],[1,1]], KD=RD.concat(BD);
+const VAL={P:100,N:300,B:320,R:500,Q:900,K:0};
+function colorOf(p){return p?(p===p.toUpperCase()?'w':'b'):null}
+function fromFen(f,cs){const b=[];for(const ch of f.replace(/\//g,''))if(/\d/.test(ch))for(let i=0;i<+ch;i++)b.push(null);else b.push(ch);
+  return {b,turn:'w',cs:cs||{K:0,Q:0,k:0,q:0},ep:-1}}
+function startPos(){return fromFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR',{K:1,Q:1,k:1,q:1})}
+function attacked(s,sq,by){const b=s.b,r=sq>>3,c=sq&7,w=by==='w';
+  const pr=w?r+1:r-1;
+  if(pr>=0&&pr<8)for(const dc of[-1,1]){const c1=c+dc;if(c1>=0&&c1<8&&b[pr*8+c1]===(w?'P':'p'))return true}
+  for(const[dr,dc]of ND){const r1=r+dr,c1=c+dc;if(r1>=0&&r1<8&&c1>=0&&c1<8&&b[r1*8+c1]===(w?'N':'n'))return true}
+  for(const[dr,dc]of KD){const r1=r+dr,c1=c+dc;if(r1>=0&&r1<8&&c1>=0&&c1<8&&b[r1*8+c1]===(w?'K':'k'))return true}
+  for(const[dirs,a,q]of[[RD,w?'R':'r',w?'Q':'q'],[BD,w?'B':'b',w?'Q':'q']])
+    for(const[dr,dc]of dirs){let r1=r+dr,c1=c+dc;while(r1>=0&&r1<8&&c1>=0&&c1<8){const p=b[r1*8+c1];if(p){if(p===a||p===q)return true;break}r1+=dr;c1+=dc}}
+  return false}
+function gen(s){const col=s.turn,b=s.b,ms=[],w=col==='w',opp=w?'b':'w';
+  for(let i=0;i<64;i++){const p=b[i];if(!p||colorOf(p)!==col)continue;const r=i>>3,c=i&7,t=p.toUpperCase();
+    if(t==='P'){const d=w?-1:1,r1=r+d;if(r1<0||r1>7)continue;const pro=r1===(w?0:7);
+      if(!b[r1*8+c]){ms.push({f:i,t:r1*8+c,promo:pro});if(r===(w?6:1)&&!b[(r+2*d)*8+c])ms.push({f:i,t:(r+2*d)*8+c,dbl:1})}
+      for(const dc of[-1,1]){const c1=c+dc;if(c1<0||c1>7)continue;const j=r1*8+c1;
+        if(b[j]&&colorOf(b[j])!==col)ms.push({f:i,t:j,promo:pro});else if(j===s.ep)ms.push({f:i,t:j,ep:1})}}
+    else if(t==='N'||t==='K'){for(const[dr,dc]of(t==='N'?ND:KD)){const r1=r+dr,c1=c+dc;if(r1<0||r1>7||c1<0||c1>7)continue;const j=r1*8+c1;if(colorOf(b[j])!==col)ms.push({f:i,t:j})}
+      if(t==='K'){const h=w?60:4,R=w?'R':'r';
+        if(i===h&&!attacked(s,h,opp)){
+          if(s.cs[w?'K':'k']&&b[h+3]===R&&!b[h+1]&&!b[h+2]&&!attacked(s,h+1,opp)&&!attacked(s,h+2,opp))ms.push({f:h,t:h+2,castle:1});
+          if(s.cs[w?'Q':'q']&&b[h-4]===R&&!b[h-1]&&!b[h-2]&&!b[h-3]&&!attacked(s,h-1,opp)&&!attacked(s,h-2,opp))ms.push({f:h,t:h-2,castle:1})}}}
+    else{for(const[dr,dc]of(t==='R'?RD:t==='B'?BD:KD)){let r1=r+dr,c1=c+dc;while(r1>=0&&r1<8&&c1>=0&&c1<8){const j=r1*8+c1;
+      if(b[j]){if(colorOf(b[j])!==col)ms.push({f:i,t:j});break}ms.push({f:i,t:j});r1+=dr;c1+=dc}}}}
+  return ms}
+function make(s,m){const b=s.b.slice(),w=s.turn==='w',n={b,turn:w?'b':'w',cs:Object.assign({},s.cs),ep:-1};
+  b[m.t]=m.promo?(w?'Q':'q'):b[m.f];b[m.f]=null;
+  if(m.ep)b[(m.f>>3)*8+(m.t&7)]=null;
+  if(m.dbl)n.ep=(m.f+m.t)/2;
+  if(m.castle){if(m.t>m.f){b[m.t-1]=b[m.t+1];b[m.t+1]=null}else{b[m.t+1]=b[m.t-2];b[m.t-2]=null}}
+  for(const x of[m.f,m.t]){if(x===60)n.cs.K=n.cs.Q=0;if(x===4)n.cs.k=n.cs.q=0;if(x===63)n.cs.K=0;if(x===56)n.cs.Q=0;if(x===7)n.cs.k=0;if(x===0)n.cs.q=0}
+  return n}
+function kingSq(s,col){return s.b.indexOf(col==='w'?'K':'k')}
+function inCheck(s){const k=kingSq(s,s.turn);return k>=0&&attacked(s,k,s.turn==='w'?'b':'w')}
+function legal(s){const col=s.turn;return gen(s).filter(m=>{const n=make(s,m),k=kingSq(n,col);return k<0||!attacked(n,k,n.turn)})}
+function evalS(s){let v=0;for(let i=0;i<64;i++){const p=s.b[i];if(!p)continue;const r=i>>3,c=i&7,t=p.toUpperCase();
+  let x=VAL[t]+(3.5-Math.abs(3.5-c))*4+(3.5-Math.abs(3.5-r))*4;if(t==='P')x+=(p==='P'?6-r:r-1)*8;v+=p===t?x:-x}return v}
+function search(s,d){const ms=legal(s);if(!ms.length)return inCheck(s)?-99999-d:0;if(d<=0)return(s.turn==='w'?1:-1)*evalS(s);
+  let best=-1e9;for(const m of ms){const v=-search(make(s,m),d-1);if(v>best)best=v}return best}
+function pick(s,depth,noise){let best=null,bv=-1e9;for(const m of legal(s)){const v=-search(make(s,m),depth-1)+Math.random()*(noise||0);if(v>bv){bv=v;best=m}}return best}
+function onlyKings(s){return s.b.every(p=>!p||p==='K'||p==='k')}
+// one piece alone on a small board: where may it go? demons is a Set of "r,c"
+function lessonMoves(type,pos,size,demons){const out=[],[r,c]=pos,ok=(a,b)=>a>=0&&a<size&&b>=0&&b<size;
+  if(type==='P'){if(ok(r-1,c)&&!demons.has((r-1)+','+c))out.push([r-1,c]);for(const dc of[-1,1])if(ok(r-1,c+dc)&&demons.has((r-1)+','+(c+dc)))out.push([r-1,c+dc]);return out}
+  if(type==='N'||type==='K'){for(const[dr,dc]of(type==='N'?ND:KD))if(ok(r+dr,c+dc))out.push([r+dr,c+dc]);return out}
+  for(const[dr,dc]of(type==='R'?RD:type==='B'?BD:KD)){let a=r+dr,b=c+dc;while(ok(a,b)){out.push([a,b]);if(demons.has(a+','+b))break;a+=dr;b+=dc}}
+  return out}
+if(typeof module!=='undefined')module.exports={startPos,fromFen,legal,make,inCheck,pick,search,lessonMoves,gen};
+</script>
+
+<script>
+// ---------- pictures ----------
+const SHAPE={
+ P:'<circle cx="50" cy="30" r="14"/><path d="M34 80 Q50 36 66 80 Z"/>',
+ R:'<path d="M28 80 L32 42 L26 42 L26 18 L38 18 L38 27 L44 27 L44 18 L56 18 L56 27 L62 27 L62 18 L74 18 L74 42 L68 42 L72 80 Z"/>',
+ B:'<path d="M33 80 Q50 50 67 80 Z"/><ellipse cx="50" cy="38" rx="15" ry="21"/><circle cx="50" cy="12" r="5"/><path d="M50 26 L58 40" fill="none"/>',
+ N:'<path d="M28 80 Q30 56 44 46 L30 50 L24 40 L44 20 L40 8 L54 15 Q78 24 72 80 Z"/><circle cx="46" cy="28" r="2.5"/>',
+ Q:'<path d="M22 32 L35 56 L38 24 L50 54 L62 24 L65 56 L78 32 L69 80 L31 80 Z"/><circle cx="22" cy="30" r="5"/><circle cx="38" cy="22" r="5"/><circle cx="62" cy="22" r="5"/><circle cx="78" cy="30" r="5"/>',
+ K:'<path d="M34 80 L27 48 Q50 30 73 48 L66 80 Z"/><path d="M45 6 H55 V14 H63 V24 H55 V38 H45 V24 H37 V14 H45 Z"/>'};
+function pc(p){const t=p.toUpperCase(),dem=p!==t,f=dem?'#7a3ff0':'#fff3c4',s=dem?'#1d0842':'#d6247f';
+  const extra=dem?'<circle cx="45" cy="68" r="3.4" fill="#8dff6b"/><circle cx="55" cy="68" r="3.4" fill="#8dff6b"/>':'<path d="M50 62 l2.4 5 5.4.6-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.6z" fill="#ff4fa3"/>';
+  return '<svg viewBox="0 0 100 100"><g fill="'+f+'" stroke="'+s+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+SHAPE[t]+'<rect x="20" y="80" width="60" height="12" rx="5"/></g>'+extra+'</svg>'}
+const NAME={P:'pawn',R:'rook',N:'knight',B:'bishop',Q:'queen',K:'king'};
+const DEMONS=['👾','👻','😈','👹','👺'];
+
+// ---------- helpers ----------
+const $=s=>document.querySelector(s);
+let store={stars:{}};try{const x=JSON.parse(localStorage.getItem('dhc1')||'null');if(x&&x.stars)store=x}catch(e){}
+function save(){try{localStorage.setItem('dhc1',JSON.stringify(store))}catch(e){}}
+let voiceOn=true,lastSaid='';
+function say(t,quiet){$('#msg').textContent=t;lastSaid=t;if(quiet||!voiceOn)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.pitch=1.35;speechSynthesis.speak(u)}catch(e){}}
+let actx;function tone(fr,d,ty,at){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();
+  o.type=ty||'sine';o.frequency.value=fr;const t0=actx.currentTime+(at||0);g.gain.setValueAtTime(.15,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+  o.connect(g);g.connect(actx.destination);o.start(t0);o.stop(t0+d)}catch(e){}}
+const sfx={move:()=>tone(440,.08,'triangle'),pop:()=>{tone(660,.1,'square');tone(990,.12,'square',.08)},no:()=>tone(160,.18,'sawtooth'),
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',i*.13))};
+function confetti(){const em=['⭐','✨','💖','🎉','🌟','💜'];for(let i=0;i<26;i++){const s=document.createElement('span');s.className='conf';s.textContent=em[i%em.length];
+  s.style.left=Math.random()*100+'vw';s.style.animationDuration=1.5+Math.random()*1.5+'s';document.body.appendChild(s);setTimeout(()=>s.remove(),3200)}}
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const PRAISE=['Got it!','Zoom!','Great catch!','Wow!','Yes!','Super!'];
+let timers=[];function later(f,ms){timers.push(setTimeout(f,ms))}
+function clearTimers(){timers.forEach(clearTimeout);timers=[]}
+function draw(n,cellFn,tap){const bd=$('#board');bd.style.setProperty('--n',n);bd.innerHTML='';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const d=document.createElement('button'),o=cellFn(r,c)||{};
+    d.className='sq '+((r+c)%2?'dk':'lt')+(o.cls?' '+o.cls:'');d.innerHTML=(o.html||'')+(o.dot?'<i class="dot"></i>':'');
+    d.onclick=()=>tap(r,c,d);bd.appendChild(d)}}
+function wiggle(el){el.classList.remove('no');void el.offsetWidth;el.classList.add('no');sfx.no()}
+function over(e,t,stars,btns){$('#oE').textContent=e;$('#oT').textContent=t;$('#oS').textContent=stars;const b=$('#oB');b.innerHTML='';
+  btns.forEach(([label,fn,alt])=>{const x=document.createElement('button');x.className='big'+(alt?' alt':'');x.textContent=label;x.onclick=()=>{$('#over').classList.remove('show');fn()};b.appendChild(x)});
+  $('#over').classList.add('show')}
+function ctl(btns){const c=$('#ctl');c.innerHTML='';btns.forEach(([label,fn,cls])=>{const x=document.createElement('button');x.className='big '+(cls||'');x.textContent=label;x.onclick=fn;c.appendChild(x)})}
+
+// ---------- the eight steps ----------
+const STEPS=[
+ {id:'rook',p:'R',name:'Rook',sizes:[4,5,5],say:'This is the rook. It looks like a castle tower! The rook zooms straight. Up, down, and side to side. Tap a glowing dot to catch the silly demons!'},
+ {id:'bishop',p:'B',name:'Bishop',sizes:[4,5,5],say:'This is the bishop. It has a pointy hat! The bishop slides on a slant, like a slippery slide. Catch the demons!'},
+ {id:'queen',p:'Q',name:'Queen',sizes:[4,5,5],say:'This is the queen. She wears a crown, and she is the strongest hunter! She can go straight, and on a slant.'},
+ {id:'king',p:'K',name:'King',sizes:[4,4,5],say:'This is the king. He has a cross on top. He is the boss, but he is slow. He takes one little step, any way he likes.'},
+ {id:'knight',p:'N',name:'Knight',sizes:[5,5,5],say:'This is the knight. It looks like a horse! The horse jumps in an L shape. One, two, then turn! It can jump over anything.'},
+ {id:'pawn',p:'P',name:'Pawn',sizes:[5,5,5],say:'This is the pawn, the littlest hunter. It walks forward, one step at a time. But it catches demons on a slant! Walk to the top for a big surprise.'},
+ {id:'mate',emo:'👑',name:'Trap the King',say:'Time to trap the demon king! Move one hunter so the demon king is in danger, and can not run away. That is called checkmate!'},
+ {id:'game',emo:'⚔️',name:'Big Battle',wide:1,say:'The big battle! You are the golden hunters. Tap a hunter, then tap a glowing dot. Trap the demon king to win!'}];
+const PAWN_ROUNDS=[{at:[4,2],d:[]},{at:[4,2],d:[[3,2],[3,1]]},{at:[4,0],d:[[3,1],[2,2],[1,3],[3,0]]}];
+const MATES=['6k1/5ppp/8/8/8/8/8/R5K1','7k/Q7/6K1/8/8/8/8/8','k7/7R/8/8/8/8/8/K5R1'];
+
+function home(){clearTimers();try{speechSynthesis.cancel()}catch(e){}
+  $('#play').classList.add('hide');$('#home').classList.remove('hide');
+  let tot=0;const path=$('#path');path.innerHTML='';
+  STEPS.forEach((s,i)=>{const st=store.stars[s.id]||0;tot+=st;const b=document.createElement('button');b.className='tile'+(s.wide?' wide':'');
+    b.innerHTML='<span class="num">'+(i+1)+'</span>'+(s.p?pc(s.p):'<span class="emo">'+s.emo+'</span>')+'<span>'+s.name+'</span><span class="st">'+'⭐'.repeat(st)+'☆'.repeat(3-st)+'</span>';
+    b.onclick=()=>startStep(i);path.appendChild(b)});
+  $('#total').textContent='⭐ '+tot+' of '+STEPS.length*3}
+function showPlay(){$('#home').classList.add('hide');$('#play').classList.remove('hide');window.scrollTo(0,0)}
+function award(id,n){if((store.stars[id]||0)<n){store.stars[id]=n;save()}}
+let cur=0;
+function startStep(i){cur=i;clearTimers();showPlay();const s=STEPS[i];
+  if(s.id==='mate')startMate(0,true);else if(s.id==='game')startGame(store.level||0,true);else startLesson(s,0,true)}
+function nextStep(){if(cur+1<STEPS.length)startStep(cur+1);else home()}
+
+// ---------- steps 1 to 6: one piece catches demons ----------
+let L;
+function startLesson(s,round,intro){const size=s.sizes[round],demons=new Map();let pos;
+  if(s.p==='P'){const R=PAWN_ROUNDS[round];pos=R.at.slice();R.d.forEach(d=>demons.set(d[0]+','+d[1],rnd(DEMONS)))}
+  else{pos=[size-1,s.p==='B'?rnd([0,1]):0];let at=pos;const n=[2,3,4][round];
+    for(let k=0;k<n;k++){const set=new Set(demons.keys());const opts=lessonMoves(s.p,at,size,set).filter(m=>!set.has(m[0]+','+m[1])&&!(m[0]===pos[0]&&m[1]===pos[1]));
+      if(!opts.length)break;at=rnd(opts);demons.set(at[0]+','+at[1],rnd(DEMONS))}}
+  L={s,round,size,pos,demons,piece:s.p,dots:round<2,done:false};
+  $('#round').textContent='●'.repeat(round+1)+'○'.repeat(2-round);
+  ctl([['🔄 Again',()=>startLesson(s,round)]]);
+  drawLesson();
+  say(intro?s.say:round===2?'No dots this time. You know the way!':s.p==='P'&&round===1?'A demon is in the way! Pawns can not bump forward. Catch the other one on a slant.':'Here come more demons. Catch them all!')}
+function drawLesson(){const set=new Set(L.demons.keys()),mv=L.done?[]:lessonMoves(L.piece,L.pos,L.size,set).map(m=>m[0]+','+m[1]);
+  draw(L.size,(r,c)=>{const k=r+','+c;if(r===L.pos[0]&&c===L.pos[1])return{html:pc(L.piece),cls:'sel'};
+    return{html:L.demons.has(k)?'<span class="dm">'+L.demons.get(k)+'</span>':'',dot:L.dots&&mv.includes(k)}},
+  (r,c,el)=>{if(L.done)return;const k=r+','+c;if(r===L.pos[0]&&c===L.pos[1]){say('This is the '+NAME[L.s.p]+'.');return}
+    if(!mv.includes(k)){wiggle(el);L.dots=true;later(drawLesson,320);say('Oops! The '+NAME[L.s.p]+' can not go there. Try a glowing dot.');return}
+    L.pos=[r,c];const hit=L.demons.delete(k);hit?sfx.pop():sfx.move();
+    if(L.s.p==='P'&&r===0){L.piece='Q';L.done=true;drawLesson();confetti();sfx.win();say('Wow! Your pawn got to the top and turned into a queen!');later(roundDone,2600);return}
+    if(L.s.p!=='P'&&!L.demons.size){L.done=true;drawLesson();roundDone(true);return}
+    drawLesson();
+    if(L.s.p==='P'&&!lessonMoves('P',L.pos,L.size,new Set(L.demons.keys())).length){L.done=true;say('Oh no, the pawn is stuck! Let us try again.');later(()=>startLesson(L.s,L.round),2200);return}
+    if(hit)say(rnd(PRAISE))})}
+function roundDone(cheer){const s=L.s,r=L.round;award(s.id,r+1);
+  if(r<2){if(cheer){sfx.win();say('You caught them all!')}later(()=>startLesson(s,r+1),cheer?1500:200)}
+  else{confetti();sfx.win();say('Amazing! You are a '+NAME[s.p]+' master!');later(()=>over('🏆',s.name+' master!','⭐⭐⭐',[['Next ▶',nextStep],['🏠 Home',home,1]]),900)}}
+
+// ---------- steps 7 and 8: real chess board ----------
+let G;
+function startMate(i,intro){G={mode:'mate',idx:i,s:fromFen(MATES[i]),sel:-1,moves:[],hist:[],last:null,busy:false,hint:null};
+  $('#round').textContent='●'.repeat(i+1)+'○'.repeat(MATES.length-1-i);
+  ctl([['💡 Help',hint,'alt'],['🔄 Again',()=>startMate(i)]]);drawGame();
+  say(intro?STEPS[6].say:'Another demon king! Trap him so he can not run away.')}
+function startGame(level,intro){store.level=level;save();G={mode:'game',level,s:startPos(),sel:-1,moves:[],hist:[],last:null,busy:false,hint:null};
+  $('#round').textContent='';
+  const lv=[['😴 Sleepy',0],['😜 Sneaky',1],['👹 Boss',2]].map(([t,n])=>[t,()=>startGame(n),'alt'+(n===level?' on':'')]);
+  ctl(lv.concat([['💡',hint],['↩️',undo],['🔄',()=>startGame(level)]]));drawGame();
+  say(intro?STEPS[7].say:'New battle! You go first.')}
+function drawGame(){const s=G.s,chk=inCheck(s)?kingSq(s,s.turn):-1,dots=G.moves.map(m=>m.t);
+  draw(8,(r,c)=>{const i=r*8+c,p=s.b[i];let cls='';
+    if(i===G.sel)cls='sel';else if(i===chk)cls='chk';else if(G.hint&&(i===G.hint.f||i===G.hint.t))cls='hint';else if(G.last&&(i===G.last.f||i===G.last.t))cls='last';
+    return{html:p?pc(p):'',cls,dot:dots.includes(i)}},tapGame)}
+function tapGame(r,c,el){if(G.busy||G.s.turn!=='w')return;const i=r*8+c,p=G.s.b[i];
+  const m=G.moves.find(x=>x.t===i);if(m){playMove(m);return}
+  if(p&&colorOf(p)==='w'){const ms=legal(G.s).filter(x=>x.f===i);G.hint=null;
+    if(!ms.length){G.sel=-1;G.moves=[];drawGame();say(inCheck(G.s)?'Your king is in danger! Pick a hunter that can save him.':'That '+NAME[p]+' is stuck right now. Try another hunter.');sfx.no();return}
+    G.sel=i;G.moves=ms;drawGame();sfx.move();say(NAME[p][0].toUpperCase()+NAME[p].slice(1)+'!');return}
+  if(p)say('That is a demon. Tap one of your golden hunters.');else if(G.sel<0)say('Tap one of your golden hunters first.');else wiggle(el)}
+function playMove(m){const before=G.s,cap=before.b[m.t]||m.ep;G.hist.push(before);G.s=make(before,m);G.last=m;G.sel=-1;G.moves=[];G.hint=null;cap?sfx.pop():sfx.move();
+  if(G.mode==='mate'){const ok=!legal(G.s).length&&inCheck(G.s);drawGame();G.busy=true;
+    if(ok){award('mate',G.idx+1);confetti();sfx.win();say('Checkmate! The demon king is trapped!');
+      later(()=>{if(G.idx+1<MATES.length)startMate(G.idx+1);else over('👑','Checkmate champion!','⭐⭐⭐',[['Next ▶',nextStep],['🏠 Home',home,1]])},2400)}
+    else{say(inCheck(G.s)?'So close! The demon king can still get away. Try again.':'Not yet. Point a hunter at the demon king. Try again.');
+      later(()=>{G.s=G.hist.pop();G.last=null;G.busy=false;drawGame()},1800)}
+    return}
+  drawGame();if(ended())return;
+  if(m.promo)say('Your pawn turned into a queen!');else if(cap&&G.s.turn==='b')say(rnd(PRAISE),true);
+  if(G.s.turn==='b'){G.busy=true;later(demonMove,750)}}
+function demonMove(){const s=G.s,ms=legal(s);let m;
+  if(G.level===0){const caps=ms.filter(x=>s.b[x.t]);m=caps.length&&Math.random()<.3?rnd(caps):rnd(ms)}
+  else if(G.level===1)m=Math.random()<.25?rnd(ms):pick(s,1,40);
+  else m=pick(s,2,15);
+  const cap=s.b[m.t]||m.ep;G.hist.push(s);G.s=make(s,m);G.last=m;G.busy=false;cap?sfx.no():sfx.move();drawGame();
+  if(ended())return;
+  if(inCheck(G.s))say('Check! Your king is in danger. Keep him safe!');else say(cap?'A demon caught your '+NAME[cap===1?'P':cap]+'. Your turn!':'Your turn!',!cap)}
+function ended(){const s=G.s,ms=legal(s);
+  if(ms.length&&!onlyKings(s))return false;G.busy=true;
+  const again=['🔄 Play again',()=>startGame(G.level)],hm=['🏠 Home',home,1];
+  if(!ms.length&&inCheck(s)){if(s.turn==='b'){award('game',G.level+1);confetti();sfx.win();say('Checkmate! You trapped the demon king! You win!');later(()=>over('🏆','You win!','⭐'.repeat(G.level+1),[again,hm]),1500)}
+    else{say('The demons trapped your king. Good try! Let us play again.');later(()=>over('🤗','Good try!','',[again,hm]),1500)}}
+  else{say('Nobody can win this one. It is a tie!');later(()=>over('🤝','A tie!','',[again,hm]),1500)}
+  return true}
+function hint(){if(G.busy||G.s.turn!=='w')return;const m=pick(G.s,2,0);if(!m)return;G.hint=m;G.sel=-1;G.moves=[];drawGame();
+  say('Try the '+NAME[G.s.b[m.f]]+' on the green square.')}
+function undo(){if(G.busy||G.hist.length<2)return;G.hist.pop();G.s=G.hist.pop();G.last=null;G.sel=-1;G.moves=[];G.hint=null;drawGame();say('Okay, take that one back.')}
+
+$('#bHome').onclick=home;
+$('#bSay').onclick=()=>{if(!voiceOn){voiceOn=true;$('#bSay').textContent='🔊';say(lastSaid);return}
+  let talking=false;try{talking=speechSynthesis.speaking}catch(e){}
+  if(talking){voiceOn=false;try{speechSynthesis.cancel()}catch(e){}$('#bSay').textContent='🔇'}else say(lastSaid)};
+home();
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
