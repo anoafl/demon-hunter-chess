@@ -78,7 +78,7 @@ details summary{font-size:17px;cursor:pointer}
     <details>
       <summary>👨‍👩‍👧 For grown-ups</summary>
       <p><b>How to use it.</b> Sit with your child for 5 to 10 minutes at a time. Do the steps in order, one piece a day is plenty. Each step has three short rounds. The glowing green dots show where the piece may go; in round 3 the dots hide until your child taps a wrong square.</p>
-      <p><b>Steps 1 to 6</b> teach how each piece moves by catching demons. <b>Step 7</b> teaches checkmate with one-move puzzles. <b>Step 8</b> is a whole game against a demon team: 😴 Sleepy moves at random, 😜 Sneaky grabs pieces, 👹 Boss thinks two moves ahead. 💡 shows a good move and ↩️ takes a move back.</p>
+      <p><b>Steps 1 to 6</b> teach how each piece moves by catching demons. <b>Step 7</b> teaches checkmate with one-move puzzles. <b>Step 8</b> is a whole game against a demon team: 😴 Sleepy moves at random, 😜 Sneaky grabs pieces, 👹 Boss thinks two moves ahead. 👫 2 Players lets two people share the phone: one moves the golden hunters, the other the purple demons. 💡 shows a good move and ↩️ takes a move back.</p>
       <p><b>Say it out loud.</b> Ask "where can the rook go?" before each tap. Naming the move is what builds the reasoning. Tap 🔊 to hear the instructions again, or 🔇 to turn the voice off.</p>
       <p>Stars are saved on this phone only.</p>
     </details>
@@ -259,19 +259,19 @@ function startMate(i,intro){G={mode:'mate',idx:i,s:fromFen(MATES[i]),sel:-1,move
   say(intro?STEPS[6].say:'Another demon king! Trap him so he can not run away.')}
 function startGame(level,intro){store.level=level;save();G={mode:'game',level,s:startPos(),sel:-1,moves:[],hist:[],last:null,busy:false,hint:null};
   $('#round').textContent='';
-  const lv=[['😴 Sleepy',0],['😜 Sneaky',1],['👹 Boss',2]].map(([t,n])=>[t,()=>startGame(n),'alt'+(n===level?' on':'')]);
+  const lv=[['😴 Sleepy',0],['😜 Sneaky',1],['👹 Boss',2],['👫 2 Players',3]].map(([t,n])=>[t,()=>startGame(n),'alt'+(n===level?' on':'')]);
   ctl(lv.concat([['💡',hint],['↩️',undo],['🔄',()=>startGame(level)]]));drawGame();
-  say(intro?STEPS[7].say:'New battle! You go first.')}
+  say(level===3?'Two players! Golden hunters go first. Then pass the phone to the purple demons.':intro?STEPS[7].say:'New battle! You go first.')}
 function drawGame(){const s=G.s,chk=inCheck(s)?kingSq(s,s.turn):-1,dots=G.moves.map(m=>m.t);
   draw(8,(r,c)=>{const i=r*8+c,p=s.b[i];let cls='';
     if(i===G.sel)cls='sel';else if(i===chk)cls='chk';else if(G.hint&&(i===G.hint.f||i===G.hint.t))cls='hint';else if(G.last&&(i===G.last.f||i===G.last.t))cls='last';
     return{html:p?pc(p):'',cls,dot:dots.includes(i)}},tapGame)}
-function tapGame(r,c,el){if(G.busy||G.s.turn!=='w')return;const i=r*8+c,p=G.s.b[i];
+function tapGame(r,c,el){const two=G.level===3,me=two?G.s.turn:'w',team=me==='w'?'golden hunters':'purple demons';if(G.busy||G.s.turn!==me)return;const i=r*8+c,p=G.s.b[i];
   const m=G.moves.find(x=>x.t===i);if(m){playMove(m);return}
-  if(p&&colorOf(p)==='w'){const ms=legal(G.s).filter(x=>x.f===i);G.hint=null;
-    if(!ms.length){G.sel=-1;G.moves=[];drawGame();say(inCheck(G.s)?'Your king is in danger! Pick a hunter that can save him.':'That '+NAME[p]+' is stuck right now. Try another hunter.');sfx.no();return}
-    G.sel=i;G.moves=ms;drawGame();sfx.move();say(NAME[p][0].toUpperCase()+NAME[p].slice(1)+'!');return}
-  if(p)say('That is a demon. Tap one of your golden hunters.');else if(G.sel<0)say('Tap one of your golden hunters first.');else wiggle(el)}
+  if(p&&colorOf(p)===me){const ms=legal(G.s).filter(x=>x.f===i);G.hint=null;
+    if(!ms.length){G.sel=-1;G.moves=[];drawGame();say(inCheck(G.s)?'Your king is in danger! Pick a piece that can save him.':'That '+NAME[p.toUpperCase()]+' is stuck right now. Try another one.');sfx.no();return}
+    G.sel=i;G.moves=ms;drawGame();sfx.move();{const nm=NAME[p.toUpperCase()];say(nm[0].toUpperCase()+nm.slice(1)+'!')}return}
+  if(p)say(two?'Not that one. It is the turn of the '+team+'.':'That is a demon. Tap one of your golden hunters.');else if(G.sel<0)say('Tap one of the '+team+' first.');else wiggle(el)}
 function playMove(m){const before=G.s,cap=before.b[m.t]||m.ep;G.hist.push(before);G.s=make(before,m);G.last=m;G.sel=-1;G.moves=[];G.hint=null;cap?sfx.pop():sfx.move();
   if(G.mode==='mate'){const ok=!legal(G.s).length&&inCheck(G.s);drawGame();G.busy=true;
     if(ok){award('mate',G.idx+1);confetti();sfx.win();say('Checkmate! The demon king is trapped!');
@@ -280,7 +280,8 @@ function playMove(m){const before=G.s,cap=before.b[m.t]||m.ep;G.hist.push(before
       later(()=>{G.s=G.hist.pop();G.last=null;G.busy=false;drawGame()},1800)}
     return}
   drawGame();if(ended())return;
-  if(m.promo)say('Your pawn turned into a queen!');else if(cap&&G.s.turn==='b')say(rnd(PRAISE),true);
+  if(G.level!==3){if(m.promo)say('Your pawn turned into a queen!');else if(cap)say(rnd(PRAISE),true)}
+  if(G.level===3){const t=G.s.turn==='w'?'Golden hunters':'Purple demons';say(inCheck(G.s)?'Check! '+t+', keep your king safe!':m.promo?'A pawn turned into a queen! '+t+', your turn!':t+', your turn!');return}
   if(G.s.turn==='b'){G.busy=true;later(demonMove,750)}}
 function demonMove(){const s=G.s,ms=legal(s);let m;
   if(G.level===0){const caps=ms.filter(x=>s.b[x.t]);m=caps.length&&Math.random()<.3?rnd(caps):rnd(ms)}
@@ -292,13 +293,14 @@ function demonMove(){const s=G.s,ms=legal(s);let m;
 function ended(){const s=G.s,ms=legal(s);
   if(ms.length&&!onlyKings(s))return false;G.busy=true;
   const again=['🔄 Play again',()=>startGame(G.level)],hm=['🏠 Home',home,1];
-  if(!ms.length&&inCheck(s)){if(s.turn==='b'){award('game',G.level+1);confetti();sfx.win();say('Checkmate! You trapped the demon king! You win!');later(()=>over('🏆','You win!','⭐'.repeat(G.level+1),[again,hm]),1500)}
+  if(!ms.length&&inCheck(s)&&G.level===3){const w=s.turn==='b';confetti();sfx.win();say('Checkmate! The '+(w?'golden hunters':'purple demons')+' win! Great game, both of you!');later(()=>over('🏆',(w?'Golden hunters':'Purple demons')+' win!','🤝',[again,hm]),1500)}
+  else if(!ms.length&&inCheck(s)){if(s.turn==='b'){award('game',G.level+1);confetti();sfx.win();say('Checkmate! You trapped the demon king! You win!');later(()=>over('🏆','You win!','⭐'.repeat(G.level+1),[again,hm]),1500)}
     else{say('The demons trapped your king. Good try! Let us play again.');later(()=>over('🤗','Good try!','',[again,hm]),1500)}}
   else{say('Nobody can win this one. It is a tie!');later(()=>over('🤝','A tie!','',[again,hm]),1500)}
   return true}
-function hint(){if(G.busy||G.s.turn!=='w')return;const m=pick(G.s,2,0);if(!m)return;G.hint=m;G.sel=-1;G.moves=[];drawGame();
-  say('Try the '+NAME[G.s.b[m.f]]+' on the green square.')}
-function undo(){if(G.busy||G.hist.length<2)return;G.hist.pop();G.s=G.hist.pop();G.last=null;G.sel=-1;G.moves=[];G.hint=null;drawGame();say('Okay, take that one back.')}
+function hint(){if(G.busy||(G.s.turn!=='w'&&G.level!==3))return;const m=pick(G.s,2,0);if(!m)return;G.hint=m;G.sel=-1;G.moves=[];drawGame();
+  say('Try the '+NAME[G.s.b[m.f].toUpperCase()]+' on the green square.')}
+function undo(){const k=G.level===3?1:2;if(G.busy||G.hist.length<k)return;if(k===2)G.hist.pop();G.s=G.hist.pop();G.last=null;G.sel=-1;G.moves=[];G.hint=null;drawGame();say('Okay, take that one back.')}
 
 $('#bHome').onclick=home;
 $('#bSay').onclick=()=>{if(!voiceOn){voiceOn=true;$('#bSay').textContent='🔊';say(lastSaid);return}
