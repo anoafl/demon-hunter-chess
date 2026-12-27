@@ -44,6 +44,15 @@ details summary{font-size:17px;cursor:pointer}
 .sq{position:relative;padding:0;margin:0;font-size:calc(var(--bw)/var(--n)*.58);line-height:1;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
 .lt{background:#f3dcff}.dk{background:#a77be6}
 .sq.sel{background:#ffe46b}.sq.last{background:#ffc2e2}.sq.chk{background:#ff5d5d}.sq.hint{background:#6bffcb}
+.sq.dgr{box-shadow:inset 0 0 0 5px #ff3b3b}
+.sq.dgr::after{content:'❗';position:absolute;right:0;top:0;font-size:.42em;z-index:1;pointer-events:none}
+#coins{width:100%;max-width:520px;margin:10px 0}
+.pair{display:flex;gap:12px;align-items:stretch;justify-content:center}
+.card{flex:1;min-width:0;background:linear-gradient(180deg,#8e5bd6,#5a2bb0);border-radius:22px;padding:10px 6px 12px;box-shadow:0 6px 0 #2a0a5e;font-size:20px;display:flex;flex-direction:column;align-items:center}
+.card svg{width:112px;height:112px}
+.card.yes{background:#16a870}.card.no{animation:shake .3s}
+.gold{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;min-height:62px;margin-top:6px}
+.gold i{width:27px;height:27px;border-radius:50%;background:#ffe46b;border:3px solid #e09a00;font:bold 14px/21px system-ui;color:#7a4a00;text-align:center}
 .sq svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
 .sq .dm{animation:bob 1.6s ease-in-out infinite;pointer-events:none}
 .dot{position:absolute;inset:33%;border-radius:50%;background:#16e29a;box-shadow:0 0 10px 3px #16e29a;animation:pulse 1s ease-in-out infinite;pointer-events:none;z-index:2}
@@ -78,8 +87,9 @@ details summary{font-size:17px;cursor:pointer}
     <details>
       <summary>👨‍👩‍👧 For grown-ups</summary>
       <p><b>How to use it.</b> Sit with your child for 5 to 10 minutes at a time. Do the steps in order, one piece a day is plenty. Each step has three short rounds. The glowing green dots show where the piece may go; in round 3 the dots hide until your child taps a wrong square.</p>
-      <p><b>Steps 1 to 6</b> teach how each piece moves by catching demons. <b>Step 7</b> teaches checkmate with one-move puzzles. <b>Step 8</b> is a whole game against a demon team: 😴 Sleepy moves at random, 😜 Sneaky grabs pieces, 👹 Boss thinks two moves ahead. 👫 2 Players lets two people share the phone: one moves the golden hunters, the other the purple demons. 💡 shows a good move and ↩️ takes a move back.</p>
+      <p><b>Steps 1 to 6</b> teach how each piece moves by catching demons. <b>Step 7</b> teaches what each piece is worth, by counting coins (pawn 1, knight 3, bishop 3, rook 5, queen 9), and asks if a swap is good. <b>Step 8</b> asks which hunter is in danger. <b>Step 9</b> teaches checkmate with one-move puzzles. <b>Step 10</b> is a whole game against a demon team: 😴 Sleepy moves at random, 😜 Sneaky grabs pieces, 👹 Boss thinks two moves ahead. 👫 2 Players lets two people share the phone: one moves the golden hunters, the other the purple demons. 💡 shows a good move and says why, and ↩️ takes a move back. 🛡️ puts a red box around any hunter that can be caught for a loss. It starts on for Sleepy. Turn it off when your child spots the danger first.</p>
       <p><b>Say it out loud.</b> Ask "where can the rook go?" before each tap. Naming the move is what builds the reasoning. Tap 🔊 to hear the instructions again, or 🔇 to turn the voice off.</p>
+      <p><b>Why coins and safety?</b> The hints use averages measured on 17.6 million online games by <i>femito1/chess-ml</i>. That study found the simple values 1, 3, 3, 5 and 9 hold up well, except that a queen is worth a little over 10. We keep 9 because it is what chess books teach and it is easier to count.</p>
       <p>Stars are saved on this phone only.</p>
     </details>
   </div>
@@ -92,6 +102,7 @@ details summary{font-size:17px;cursor:pointer}
     </div>
     <div class="round" id="round"></div>
     <div id="board"></div>
+    <div id="coins" class="hide"></div>
     <div class="ctl" id="ctl"></div>
   </div>
 </div>
@@ -151,7 +162,51 @@ function lessonMoves(type,pos,size,demons){const out=[],[r,c]=pos,ok=(a,b)=>a>=0
   if(type==='N'||type==='K'){for(const[dr,dc]of(type==='N'?ND:KD))if(ok(r+dr,c+dc))out.push([r+dr,c+dc]);return out}
   for(const[dr,dc]of(type==='R'?RD:type==='B'?BD:KD)){let a=r+dr,b=c+dc;while(ok(a,b)){out.push([a,b]);if(demons.has(a+','+b))break;a+=dr;b+=dc}}
   return out}
-if(typeof module!=='undefined')module.exports={startPos,fromFen,legal,make,inCheck,pick,search,lessonMoves,gen};
+// ---------- the helper's brain: used for hints only, so the demons stay as easy as before ----------
+// King, passed-pawn, bishop-pair and open-file terms: averages from 17.6 million human games
+// (github.com/femito1/chess-ml), in pawns x 100, for the early, middle and late game.
+const HPASS=[[0,0,0,0,48,98,87],[0,0,0,0,47,122,174],[13,13,13,13,71,135,246]],HKING=[-93,40,29],HFILE=[70,58,26],HPAIR=[30,48,43];
+function stageOf(b){let n=0;for(const p of b)if(p&&!'PpKk'.includes(p))n++;return n>=10?0:n>=5?1:2}
+function evalH(s){const b=s.b,g=stageOf(b),pw=[[],[]];let v=0;const bs=[0,0];
+  for(let i=0;i<64;i++){if(b[i]==='P')pw[0].push(i);else if(b[i]==='p')pw[1].push(i)}
+  for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const r=i>>3,c=i&7,t=p.toUpperCase(),w=p===t,R=w?7-r:r;
+    let x=VAL[t]+(t==='K'?0:(3.5-Math.abs(3.5-c))*4+(3.5-Math.abs(3.5-r))*4);
+    if(t==='P')x+=(R-1)*8;
+      if(t==='P'&&!pw[w?1:0].some(q=>Math.abs((q&7)-c)<2&&(w?(q>>3)<r:(q>>3)>r)))x+=HPASS[g][R];
+      if(t==='K')x+=HKING[g]*Math.min(r,7-r,c,7-c);
+      if(t==='B')bs[w?0:1]++;
+      if(t==='R'&&!pw[0].some(q=>(q&7)===c)&&!pw[1].some(q=>(q&7)===c))x+=HFILE[g];
+    v+=w?x:-x}
+  v+=((bs[0]>1)-(bs[1]>1))*HPAIR[g];
+  return v}
+function quiesce(s,a,z,d){const st=(s.turn==='w'?1:-1)*evalH(s);if(st>=z||!d)return st;if(st>a)a=st;const me=s.turn;
+  const ms=gen(s).filter(m=>s.b[m.t]||m.promo||m.ep).sort((x,y)=>(s.b[y.t]?VAL[s.b[y.t].toUpperCase()]:0)-(s.b[x.t]?VAL[s.b[x.t].toUpperCase()]:0));
+  for(const m of ms){const n=make(s,m);if(attacked(n,kingSq(n,me),n.turn))continue;const v=-quiesce(n,-z,-a,d-1);if(v>=z)return v;if(v>a)a=v}return a}
+function deep(s,d,a,z){const ms=legal(s);if(!ms.length)return inCheck(s)?-99999-d:0;if(d<=0)return quiesce(s,a,z,4);
+  ms.sort((x,y)=>(s.b[y.t]?1:0)-(s.b[x.t]?1:0));
+  for(const m of ms){const v=-deep(make(s,m),d-1,-z,-a);if(v>a)a=v;if(a>=z)break}return a}
+function best(s,d){let bm=null,bv=-1e9;for(const m of legal(s)){const v=-deep(make(s,m),d-1,-1e9,-bv);if(v>bv){bv=v;bm=m}}return bm}
+// ---------- coins and safety ----------
+const COIN={P:1,N:3,B:3,R:5,Q:9,K:0};
+// How many coins the side to move can win by catching on square t, counting what is caught back.
+function swap(s,t){if(!s.b[t])return 0;const me=s.turn;let m=null;for(const x of gen(s))if(x.t===t&&!x.ep){const n=make(s,x);if(attacked(n,kingSq(n,me),n.turn))continue;
+  if(!m||VAL[s.b[x.f].toUpperCase()]+(s.b[x.f].toUpperCase()==='K'?9999:0)<VAL[s.b[m.f].toUpperCase()]+(s.b[m.f].toUpperCase()==='K'?9999:0))m=x}
+  return m?COIN[s.b[t].toUpperCase()]-Math.max(0,swap(make(s,m),t)):0}
+function inDanger(s,me){const o=Object.assign({},s,{turn:me==='w'?'b':'w',ep:-1}),out=[];
+  for(let i=0;i<64;i++){const p=s.b[i];if(p&&colorOf(p)===me&&p.toUpperCase()!=='K'&&swap(o,i)>0)out.push(i)}return out}
+// Lesson boards. A demon piece reaches what lessonMoves says, stopped by whatever stands in the way.
+function reaches(d,size,occ){return new Set(lessonMoves(d.p,d.at,size,occ).map(m=>m.join()))}
+function spots(size,n,rand){const a=[];while(a.length<n){const k=Math.floor(rand()*size)+','+Math.floor(rand()*size);if(!a.includes(k))a.push(k)}return a}
+function safePuzzle(round,rand){rand=rand||Math.random;const size=5;
+  for(;;){const pickOf=x=>x[Math.floor(rand()*x.length)],n=round===2?2:4,at=spots(size,n,rand),d={p:pickOf(round===0?['R','B']:['Q','N','R','B']),at:at[0].split(',').map(Number)};
+    if(round<2){const team=['R','N','B','P'].sort(()=>rand()-.5).slice(0,3).map((p,i)=>({p,k:at[i+1]})),hit=reaches(d,size,new Set(at.slice(1)));
+      const bad=team.filter(h=>hit.has(h.k));if(bad.length===1)return{size,d,team,answer:[bad[0].k]}}
+    else{const h={p:pickOf(['R','B','Q']),k:at[1]};if(!reaches(d,size,new Set([h.k])).has(h.k))continue;
+      const mv=lessonMoves(h.p,h.k.split(',').map(Number),size,new Set([at[0]])).map(m=>m.join());
+      const ok=mv.filter(k=>k===at[0]||!reaches(d,size,new Set([k])).has(k));if(ok.length>1&&mv.length-ok.length>1)return{size,d,team:[h],moves:mv,answer:ok}}}}
+function coinPuzzle(round,rand){rand=rand||Math.random;const T=['P','N','B','R','Q'];for(;;){const a=T[Math.floor(rand()*5)],b=T[Math.floor(rand()*5)];
+  if(COIN[a]!==COIN[b])return{a,b,right:round<2?(COIN[a]>COIN[b]?0:1):(COIN[b]>COIN[a]?0:1)}}}
+if(typeof module!=='undefined')module.exports={startPos,fromFen,legal,make,inCheck,pick,search,lessonMoves,gen,best,evalH,stageOf,swap,inDanger,safePuzzle,coinPuzzle,reaches,COIN,VAL};
 </script>
 
 <script>
@@ -197,7 +252,7 @@ function over(e,t,stars,btns){$('#oE').textContent=e;$('#oT').textContent=t;$('#
   $('#over').classList.add('show')}
 function ctl(btns){const c=$('#ctl');c.innerHTML='';btns.forEach(([label,fn,cls])=>{const x=document.createElement('button');x.className='big '+(cls||'');x.textContent=label;x.onclick=fn;c.appendChild(x)})}
 
-// ---------- the eight steps ----------
+// ---------- the ten steps ----------
 const STEPS=[
  {id:'rook',p:'R',name:'Rook',sizes:[4,5,5],say:'This is the rook. It looks like a castle tower! The rook zooms straight. Up, down, and side to side. Tap a glowing dot to catch the silly demons!'},
  {id:'bishop',p:'B',name:'Bishop',sizes:[4,5,5],say:'This is the bishop. It has a pointy hat! The bishop slides on a slant, like a slippery slide. Catch the demons!'},
@@ -205,7 +260,9 @@ const STEPS=[
  {id:'king',p:'K',name:'King',sizes:[4,4,5],say:'This is the king. He has a cross on top. He is the boss, but he is slow. He takes one little step, any way he likes.'},
  {id:'knight',p:'N',name:'Knight',sizes:[5,5,5],say:'This is the knight. It looks like a horse! The horse jumps in an L shape. One, two, then turn! It can jump over anything.'},
  {id:'pawn',p:'P',name:'Pawn',sizes:[5,5,5],say:'This is the pawn, the littlest hunter. It walks forward, one step at a time. But it catches demons on a slant! Walk to the top for a big surprise.'},
- {id:'mate',emo:'👑',name:'Trap the King',say:'Time to trap the demon king! Move one hunter so the demon king is in danger, and can not run away. That is called checkmate!'},
+ {id:'coins',emo:'💰',name:'Treasure Coins',say:'Every hunter is worth some gold coins! Count the coins. Which hunter is worth more? Tap it!'},
+ {id:'safe',emo:'🛡️',name:'Stay Safe',say:'Watch out! The purple demon wants to catch a hunter. Which hunter can it catch? Tap the one in danger!'},
+ {id:'mate',emo:'👑',wide:1,name:'Trap the King',say:'Time to trap the demon king! Move one hunter so the demon king is in danger, and can not run away. That is called checkmate!'},
  {id:'game',emo:'⚔️',name:'Big Battle',wide:1,say:'The big battle! You are the golden hunters. Tap a hunter, then tap a glowing dot. Trap the demon king to win!'}];
 const PAWN_ROUNDS=[{at:[4,2],d:[]},{at:[4,2],d:[[3,2],[3,1]]},{at:[4,0],d:[[3,1],[2,2],[1,3],[3,0]]}];
 const MATES=['6k1/5ppp/8/8/8/8/8/R5K1','7k/Q7/6K1/8/8/8/8/8','k7/7R/8/8/8/8/8/K5R1'];
@@ -221,7 +278,8 @@ function showPlay(){$('#home').classList.add('hide');$('#play').classList.remove
 function award(id,n){if((store.stars[id]||0)<n){store.stars[id]=n;save()}}
 let cur=0;
 function startStep(i){cur=i;clearTimers();showPlay();const s=STEPS[i];
-  if(s.id==='mate')startMate(0,true);else if(s.id==='game')startGame(store.level||0,true);else startLesson(s,0,true)}
+  $('#board').classList.toggle('hide',s.id==='coins');$('#coins').classList.toggle('hide',s.id!=='coins');
+  if(s.id==='coins')startCoins(0,0,true);else if(s.id==='safe')startSafe(0,0,true);else if(s.id==='mate')startMate(0,true);else if(s.id==='game')startGame(store.level||0,true);else startLesson(s,0,true)}
 function nextStep(){if(cur+1<STEPS.length)startStep(cur+1);else home()}
 
 // ---------- steps 1 to 6: one piece catches demons ----------
@@ -251,28 +309,64 @@ function roundDone(cheer){const s=L.s,r=L.round;award(s.id,r+1);
   if(r<2){if(cheer){sfx.win();say('You caught them all!')}later(()=>startLesson(s,r+1),cheer?1500:200)}
   else{confetti();sfx.win();say('Amazing! You are a '+NAME[s.p]+' master!');later(()=>over('🏆',s.name+' master!','⭐⭐⭐',[['Next ▶',nextStep],['🏠 Home',home,1]]),900)}}
 
-// ---------- steps 7 and 8: real chess board ----------
+// ---------- step 7: what each hunter is worth ----------
+const ASK=3;   // questions in each of the three rounds
+function again(id,r,q,go){const s=STEPS[cur];if(q+1<ASK)later(()=>go(r,q+1),1700);else{award(id,r+1);
+  if(r<2)later(()=>go(r+1,0,true),1700);else{confetti();sfx.win();later(()=>over('🏆',s.name+' master!','⭐⭐⭐',[['Next ▶',nextStep],['🏠 Home',home,1]]),1500)}}}
+function many(n){return n===1?'1 coin':n+' coins'}
+function dotsFor(r,q){$('#round').textContent='●'.repeat(r)+'◐'+'○'.repeat(2-r)+'  '+(q+1)+'/'+ASK}
+function startCoins(r,q,intro){const z=coinPuzzle(r),box=$('#coins');let done=false;dotsFor(r,q);ctl([]);box.innerHTML='';
+  const gold=p=>{let h='';for(let i=1;i<=COIN[p];i++)h+='<i>'+i+'</i>';return'<div class="gold">'+h+'</div>'},pair=document.createElement('div');pair.className='pair';box.appendChild(pair);
+  const show=(p,label,coins)=>{const b=document.createElement(r<2?'button':'div');b.className='card';b.innerHTML=(label?'<b>'+label+'</b>':'')+pc(label==='You get'?p.toLowerCase():p)+'<span>'+NAME[p]+'</span>'+(coins?gold(p):'<div class="gold"></div>');pair.appendChild(b);return b};
+  const right=(el,t)=>{done=true;el.classList.add('yes');sfx.pop();say(t);again('coins',r,q,startCoins)},wrong=(el,t)=>{el.classList.remove('no');void el.offsetWidth;el.classList.add('no');sfx.no();say(t)};
+  if(r<2){const cards=[z.a,z.b].map(p=>show(p,'',r===0));cards.forEach((el,i)=>el.onclick=()=>{if(done)return;const p=[z.a,z.b][i];
+      cards.forEach((c,j)=>c.querySelector('.gold').outerHTML=gold([z.a,z.b][j]));
+      i===z.right?right(el,'Yes! The '+NAME[p]+' is worth '+many(COIN[p])+'!'):wrong(el,'Count the coins. The '+NAME[p]+' has '+many(COIN[p])+'.')});
+    say(intro?(r===0?STEPS[cur].say:'Now the coins are hiding! Which hunter is worth more?'):'Which one is worth more coins?')}
+  else{show(z.a,'You give',true);show(z.b,'You get',true);const row=document.createElement('div');row.className='ctl';row.style.marginTop='16px';box.appendChild(row);
+    ['👍 Good swap','👎 Bad swap'].forEach((t,i)=>{const b=document.createElement('button');b.className='big'+(i?' alt':'');b.textContent=t;b.onclick=()=>{if(done)return;const g=COIN[z.a],w=COIN[z.b];
+      i===z.right?right(b,w>g?'Yes! You get '+(w-g)+' more. Good swap!':'Yes! You lose '+(g-w)+'. No thank you, demon!'):wrong(b,'Count again. You give '+g+' and you get '+w+'.')};row.appendChild(b)});
+    say(intro?'Swap time! You give one hunter and catch one demon. Do you get more coins than you give?':'You give '+COIN[z.a]+'. You get '+COIN[z.b]+'. Good swap or bad swap?')}}
+
+// ---------- step 8: who is in danger? ----------
+function startSafe(r,q,intro){const z=safePuzzle(r),h=z.team[0];let done=false,bad=null,at=r===2?h.k:null,gone=false;dotsFor(r,q);ctl([]);
+  const paint=()=>draw(z.size,(a,b)=>{const k=a+','+b;if(!gone&&k===z.d.at.join())return{html:pc(z.d.p.toLowerCase()),cls:bad?'chk':''};
+      const t=r===2?(k===at?h:null):z.team.find(x=>x.k===k);return{html:t?pc(t.p):'',cls:done&&t&&(r===2||z.answer.includes(k))?'sel':k===bad?'dgr':'',dot:r===2&&!done&&z.moves.includes(k)}},
+    (a,b,el)=>{if(done)return;const k=a+','+b;if(r<2){const t=z.team.find(x=>x.k===k);if(!t){say(k===z.d.at.join()?'That is the demon '+NAME[z.d.p]+'. Who can it catch?':'Tap one of your golden hunters.');return}
+        if(!z.answer.includes(k)){wiggle(el);say('The '+NAME[t.p]+' is safe. How does the demon '+NAME[z.d.p]+' move?');return}
+        done=true;sfx.pop();paint();say('Yes! The '+NAME[t.p]+' is in danger. Well spotted!');again('safe',r,q,startSafe);return}
+      if(k===at){say('This hunter is in danger! Move it away.');return}
+      if(!z.moves.includes(k)){wiggle(el);say('The '+NAME[h.p]+' can not go there. Try a glowing dot.');return}
+      if(!z.answer.includes(k)){bad=k;paint();bad=null;sfx.no();say('Uh oh, the demon '+NAME[z.d.p]+' can catch you there too. Find a safe spot!');return}
+      done=true;gone=k===z.d.at.join();at=k;sfx.pop();paint();say(gone?'Wow! You caught the demon! Now you are safe.':'Safe! Great hiding.');again('safe',r,q,startSafe)});
+  paint();say(intro?(r===0?STEPS[cur].say:r===1?'New demons! Which hunter is in danger now?':'This hunter is in danger! Move it to a safe spot.'):r===2?'Run to a safe spot, or catch the demon!':'Who is in danger? The demon '+NAME[z.d.p]+' is looking!')}
+
+// ---------- steps 9 and 10: real chess board ----------
 let G;
 function startMate(i,intro){G={mode:'mate',idx:i,s:fromFen(MATES[i]),sel:-1,moves:[],hist:[],last:null,busy:false,hint:null};
   $('#round').textContent='●'.repeat(i+1)+'○'.repeat(MATES.length-1-i);
   ctl([['💡 Help',hint,'alt'],['🔄 Again',()=>startMate(i)]]);drawGame();
-  say(intro?STEPS[6].say:'Another demon king! Trap him so he can not run away.')}
+  say(intro?STEPS[cur].say:'Another demon king! Trap him so he can not run away.')}
 function startGame(level,intro){store.level=level;save();G={mode:'game',level,s:startPos(),sel:-1,moves:[],hist:[],last:null,busy:false,hint:null};
   $('#round').textContent='';
   const lv=[['😴 Sleepy',0],['😜 Sneaky',1],['👹 Boss',2],['👫 2 Players',3]].map(([t,n])=>[t,()=>startGame(n),'alt'+(n===level?' on':'')]);
-  ctl(lv.concat([['💡',hint],['↩️',undo],['🔄',()=>startGame(level)]]));drawGame();
-  say(level===3?'Two players! Golden hunters go first. Then pass the phone to the purple demons.':intro?STEPS[7].say:'New battle! You go first.')}
-function drawGame(){const s=G.s,chk=inCheck(s)?kingSq(s,s.turn):-1,dots=G.moves.map(m=>m.t);
+  const bar=()=>ctl(lv.concat([['💡',hint],['🛡️',()=>{store.shield=!shieldOn();save();bar();drawGame();say(shieldOn()?'Shield on! A red box means that hunter is in danger.':'Shield off.')},shieldOn()?'on':''],['↩️',undo],['🔄',()=>startGame(level)]]));bar();drawGame();
+  say(level===3?'Two players! Golden hunters go first. Then pass the phone to the purple demons.':intro?STEPS[cur].say:'New battle! You go first.')}
+function shieldOn(){return store.shield===undefined?G.level===0:store.shield}
+function drawGame(){const s=G.s,red=G.mode==='game'&&shieldOn()&&!G.busy&&(s.turn==='w'||G.level===3)?inDanger(s,s.turn):[],got=s.got||{w:0,b:0};
+  if(G.mode==='game')$('#round').textContent='';if(G.mode==='game'&&(got.w||got.b))$('#round').textContent='⚔️ '+got.w+' 🪙   👾 '+got.b+' 🪙';
+  const chk=inCheck(s)?kingSq(s,s.turn):-1,dots=G.moves.map(m=>m.t);
   draw(8,(r,c)=>{const i=r*8+c,p=s.b[i];let cls='';
     if(i===G.sel)cls='sel';else if(i===chk)cls='chk';else if(G.hint&&(i===G.hint.f||i===G.hint.t))cls='hint';else if(G.last&&(i===G.last.f||i===G.last.t))cls='last';
-    return{html:p?pc(p):'',cls,dot:dots.includes(i)}},tapGame)}
+    if(red.includes(i))cls+=' dgr';return{html:p?pc(p):'',cls,dot:dots.includes(i)}},tapGame)}
+function step(s,m){const n=make(s,m),c=s.b[m.t]||(m.ep?'P':null),g=Object.assign({w:0,b:0},s.got);if(c)g[s.turn]+=COIN[c.toUpperCase()];n.got=g;return n}
 function tapGame(r,c,el){const two=G.level===3,me=two?G.s.turn:'w',team=me==='w'?'golden hunters':'purple demons';if(G.busy||G.s.turn!==me)return;const i=r*8+c,p=G.s.b[i];
   const m=G.moves.find(x=>x.t===i);if(m){playMove(m);return}
   if(p&&colorOf(p)===me){const ms=legal(G.s).filter(x=>x.f===i);G.hint=null;
     if(!ms.length){G.sel=-1;G.moves=[];drawGame();say(inCheck(G.s)?'Your king is in danger! Pick a piece that can save him.':'That '+NAME[p.toUpperCase()]+' is stuck right now. Try another one.');sfx.no();return}
     G.sel=i;G.moves=ms;drawGame();sfx.move();{const nm=NAME[p.toUpperCase()];say(nm[0].toUpperCase()+nm.slice(1)+'!')}return}
   if(p)say(two?'Not that one. It is the turn of the '+team+'.':'That is a demon. Tap one of your golden hunters.');else if(G.sel<0)say('Tap one of the '+team+' first.');else wiggle(el)}
-function playMove(m){const before=G.s,cap=before.b[m.t]||m.ep;G.hist.push(before);G.s=make(before,m);G.last=m;G.sel=-1;G.moves=[];G.hint=null;cap?sfx.pop():sfx.move();
+function playMove(m){const before=G.s,cap=before.b[m.t]||m.ep;G.hist.push(before);G.s=step(before,m);G.last=m;G.sel=-1;G.moves=[];G.hint=null;cap?sfx.pop():sfx.move();
   if(G.mode==='mate'){const ok=!legal(G.s).length&&inCheck(G.s);drawGame();G.busy=true;
     if(ok){award('mate',G.idx+1);confetti();sfx.win();say('Checkmate! The demon king is trapped!');
       later(()=>{if(G.idx+1<MATES.length)startMate(G.idx+1);else over('👑','Checkmate champion!','⭐⭐⭐',[['Next ▶',nextStep],['🏠 Home',home,1]])},2400)}
@@ -280,14 +374,14 @@ function playMove(m){const before=G.s,cap=before.b[m.t]||m.ep;G.hist.push(before
       later(()=>{G.s=G.hist.pop();G.last=null;G.busy=false;drawGame()},1800)}
     return}
   drawGame();if(ended())return;
-  if(G.level!==3){if(m.promo)say('Your pawn turned into a queen!');else if(cap)say(rnd(PRAISE),true)}
+  if(G.level!==3){if(m.promo)say('Your pawn turned into a queen!');else if(cap){const c=m.ep?'P':cap.toUpperCase();say(rnd(PRAISE)+' You caught a '+NAME[c]+'. '+many(COIN[c])+'!',true)}}
   if(G.level===3){const t=G.s.turn==='w'?'Golden hunters':'Purple demons';say(inCheck(G.s)?'Check! '+t+', keep your king safe!':m.promo?'A pawn turned into a queen! '+t+', your turn!':t+', your turn!');return}
   if(G.s.turn==='b'){G.busy=true;later(demonMove,750)}}
 function demonMove(){const s=G.s,ms=legal(s);let m;
   if(G.level===0){const caps=ms.filter(x=>s.b[x.t]);m=caps.length&&Math.random()<.3?rnd(caps):rnd(ms)}
   else if(G.level===1)m=Math.random()<.25?rnd(ms):pick(s,1,40);
   else m=pick(s,2,15);
-  const cap=s.b[m.t]||m.ep;G.hist.push(s);G.s=make(s,m);G.last=m;G.busy=false;cap?sfx.no():sfx.move();drawGame();
+  const cap=s.b[m.t]||m.ep;G.hist.push(s);G.s=step(s,m);G.last=m;G.busy=false;cap?sfx.no():sfx.move();drawGame();
   if(ended())return;
   if(inCheck(G.s))say('Check! Your king is in danger. Keep him safe!');else say(cap?'A demon caught your '+NAME[cap===1?'P':cap]+'. Your turn!':'Your turn!',!cap)}
 function ended(){const s=G.s,ms=legal(s);
@@ -298,8 +392,9 @@ function ended(){const s=G.s,ms=legal(s);
     else{say('The demons trapped your king. Good try! Let us play again.');later(()=>over('🤗','Good try!','',[again,hm]),1500)}}
   else{say('Nobody can win this one. It is a tie!');later(()=>over('🤝','A tie!','',[again,hm]),1500)}
   return true}
-function hint(){if(G.busy||(G.s.turn!=='w'&&G.level!==3))return;const m=pick(G.s,2,0);if(!m)return;G.hint=m;G.sel=-1;G.moves=[];drawGame();
-  say('Try the '+NAME[G.s.b[m.f].toUpperCase()]+' on the green square.')}
+function hint(){if(G.busy||(G.s.turn!=='w'&&G.level!==3))return;const m=best(G.s,2);if(!m)return;G.hint=m;G.sel=-1;G.moves=[];drawGame();
+  const s=G.s,n=make(s,m),c=m.ep?'P':s.b[m.t]&&s.b[m.t].toUpperCase(),who='the '+NAME[s.b[m.f].toUpperCase()];
+  say('Try '+who+' on the green square. '+(!legal(n).length&&inCheck(n)?'It traps the king!':m.promo?'It turns into a queen!':c?'It catches a '+NAME[c]+' worth '+many(COIN[c])+'.':m.castle?'It hides the king in a safe castle.':inDanger(s,s.turn).includes(m.f)?'It is in danger where it is now!':inCheck(n)?'It says check to the king!':''))}
 function undo(){const k=G.level===3?1:2;if(G.busy||G.hist.length<k)return;if(k===2)G.hist.pop();G.s=G.hist.pop();G.last=null;G.sel=-1;G.moves=[];G.hint=null;drawGame();say('Okay, take that one back.')}
 
 $('#bHome').onclick=home;
